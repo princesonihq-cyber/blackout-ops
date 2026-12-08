@@ -2,17 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
+<script>
+  (function () {
+    var extRe = /^(chrome-extension|moz-extension|safari-extension|webkit-masked-url):/i;
+    window.addEventListener('error', function (e) {
+      if (e && extRe.test(e.filename || '')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var stack = e && e.reason && e.reason.stack ? String(e.reason.stack) : '';
+      if (/(chrome-extension|moz-extension|safari-extension):/i.test(stack)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#05070b" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>BLACKOUT OPS — Tactical FPS</title>
+<meta name="google-adsense-account" content="ca-pub-3817129585182156" />
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3817129585182156"
      crossorigin="anonymous"></script>
-<script data-cfasync="false" src="https://bauval.org/14/273c1b761598c6aaa87f2ff7f1cdd7a5"></script>
-<script data-cfasync="false" src="https://abscloud.org/1/a4edb7c5d579f89d5b92d3c2b46be41d"></script>
 <link rel="stylesheet" href="styles.css" />
+<script src="/ads-config.js"></script>
 <script type="importmap">
 {
   "imports": {
@@ -365,6 +383,8 @@
         </article>
       </section>
 
+      <div id="ad-menu-slot" class="ad-slot ad-slot-menu" aria-label="Advertisement"></div>
+
       <footer class="menu-print">
         <span>GRID SECTOR 04 &middot; RELAY YARD</span>
         <span>DESTROY AFTER READING</span>
@@ -382,6 +402,7 @@
       <button id="pause-gfx-toggle" class="btn-ghost">GRAPHICS // <span id="pause-gfx-val">ULTRA REALISTIC</span></button>
       <button id="pause-restart" class="btn-ghost">RESTART OPERATION</button>
       <div class="modal-hint">Press <kbd>ESC</kbd> to resume · <kbd>Q</kbd> to quit to menu</div>
+      <div id="ad-pause-slot" class="ad-slot ad-slot-modal" aria-label="Advertisement"></div>
     </div>
   </div>
 
@@ -400,6 +421,7 @@
       </div>
       <button id="retry" class="btn-primary small"><span class="btn-label">REDEPLOY</span></button>
       <button id="to-menu" class="btn-ghost">RETURN TO MENU</button>
+      <div id="ad-gameover-slot" class="ad-slot ad-slot-modal" aria-label="Advertisement"></div>
     </div>
   </div>
 
@@ -569,22 +591,34 @@
   // Fallback if the game module fails to load (for example opened via file://).
   // Once the module boots it sets __BLACKOUT_LOADED__, so runtime errors after
   // that point are handled in-game instead of blanking the screen.
+  function isAppErrorSource(src) {
+    if (!src) return true;
+    if (/^(chrome-extension|moz-extension|safari-extension|webkit-masked-url):/i.test(src)) return false;
+    try {
+      return new URL(src, location.href).origin === location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
   function showBootError(message) {
     if (window.__BLACKOUT_LOADED__) return;
     var el = document.getElementById('boot-error');
     if (!el) return;
     el.classList.remove('hidden');
-    el.textContent = 'SYSTEM FAULT // ' + (message || 'Failed to load game assets. Run start.bat, then open http://localhost:8080');
+    el.textContent = 'SYSTEM FAULT // ' + (message || 'Failed to load game assets.');
   }
   window.addEventListener('error', function (e) {
+    if (!isAppErrorSource(e && e.filename)) return;
     showBootError(e.message);
   });
-  window.addEventListener('unhandledrejection', function () {
-    showBootError('Failed to load game assets. Run start.bat, then open http://localhost:8080');
+  window.addEventListener('unhandledrejection', function (e) {
+    var stack = e && e.reason && e.reason.stack ? String(e.reason.stack) : '';
+    if (/(chrome-extension|moz-extension|safari-extension|googlesyndication|doubleclick):/i.test(stack)) return;
+    showBootError('Failed to load game assets.');
   });
   setTimeout(function () {
     if (!window.__BLACKOUT_LOADED__) {
-      showBootError('Still loading… If this stays blank, run start.bat and open http://localhost:8080');
+      showBootError('Still loading… Please refresh if the game does not appear.');
     }
   }, 8000);
 </script>

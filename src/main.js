@@ -7,6 +7,7 @@ import { Effects } from './effects.js';
 import { AudioEngine } from './audio.js';
 import { UI } from './ui.js';
 import { GrenadeManager } from './grenades.js';
+import { AdManager } from './ads.js';
 import { clamp, damp, rand } from './utils.js';
 
 const $ = (id) => document.getElementById(id);
@@ -201,6 +202,8 @@ const world = new World(scene, {
 if (PARAMS.has('debug')) window.__blackout = { THREE, scene, camera, renderer, world };
 const effects = new Effects(scene, { tier: TIER, scale: PRESET.effectScale });
 const ui = new UI();
+const ads = new AdManager();
+try { ads.init(); } catch (e) { console.warn('AdManager init skipped:', e); }
 const player = new Player(camera, world, audio);
 const enemies = new EnemyManager(scene, effects, audio, world);
 const grenades = new GrenadeManager(scene, effects, audio, world);
@@ -892,6 +895,7 @@ function pauseGame() {
   touchProne = false;
   hideTouch();
   $('pause').classList.remove('hidden');
+  ads.onPauseVisible();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -960,6 +964,7 @@ function toMenu() {
   $('gameover').classList.add('hidden');
   $('pause').classList.add('hidden');
   $('menu').classList.remove('hidden');
+  ads.onMenuVisible();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -1013,8 +1018,21 @@ $('deploy').addEventListener('click', () => {
   menu.addEventListener('pointerleave', () => setTilt(0, 0));
 })();
 $('resume').addEventListener('click', resumeGame);
-$('pause-restart').addEventListener('click', () => { saveBestRun(); startGame(); });
-$('retry').addEventListener('click', () => startGame());
+$('pause-restart').addEventListener('click', () => {
+  saveBestRun();
+  ads.showInterstitial({
+    onMute: () => audio.setMuted(true),
+    onUnmute: () => audio.setMuted(false),
+    onDone: () => startGame(),
+  });
+});
+$('retry').addEventListener('click', () => {
+  ads.showInterstitial({
+    onMute: () => audio.setMuted(true),
+    onUnmute: () => audio.setMuted(false),
+    onDone: () => startGame(),
+  });
+});
 $('to-menu').addEventListener('click', toMenu);
 
 const gfxBtn = $('gfx-toggle');
@@ -2044,6 +2062,7 @@ function animate(nowMs) {
       if (gameOverTimer <= 0) {
         ui.show(false);
         $('gameover').classList.remove('hidden');
+        ads.onGameOverVisible();
         deathCamArmed = false;
       }
     }
@@ -2076,8 +2095,9 @@ if (PARAMS.has('autostart')) {
 }
 
 window.addEventListener('error', (e) => {
-  // Only surface the boot failure overlay if the game never came up.
+  // Only surface the boot failure overlay if the game itself failed to boot.
   if (window.__BLACKOUT_LOADED__) return;
+  if (e && e.filename && !e.filename.startsWith(location.origin)) return;
   const el = $('boot-error');
   if (!el) return;
   el.classList.remove('hidden');

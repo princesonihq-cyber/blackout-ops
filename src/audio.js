@@ -23,7 +23,19 @@ export class AudioEngine {
     this.master.connect(this.ctx.destination);
     this.noiseBuffer = this._makeNoise(2.0);
     this.ready = true;
+    this._muted = false;
     this._startAmbient();
+  }
+
+  setMuted(muted) {
+    this._muted = !!muted;
+    if (!this.ctx || !this.master) return;
+    this.master.gain.setTargetAtTime(this._muted ? 0 : 0.7, this.ctx.currentTime, 0.02);
+    if (this._muted && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    } else if (!this._muted && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   get t() { return this.ctx ? this.ctx.currentTime : 0; }
