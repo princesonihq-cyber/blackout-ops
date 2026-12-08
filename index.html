@@ -5,6 +5,8 @@
 <script>
   (function () {
     var extRe = /^(chrome-extension|moz-extension|safari-extension|webkit-masked-url):/i;
+    var blockedAdRe = /araplhn\.org|002eaf861e1e443f04b41c3f69a321a7/i;
+
     window.addEventListener('error', function (e) {
       if (e && extRe.test(e.filename || '')) {
         e.preventDefault();
@@ -18,6 +20,42 @@
         e.stopImmediatePropagation();
       }
     }, true);
+
+    // Block injected Adsterra / araplhn.org smartlinks if injected by a browser extension
+    var origOpen = window.open;
+    if (typeof origOpen === 'function') {
+      try {
+        window.open = function (url) {
+          if (typeof url === 'string' && blockedAdRe.test(url)) return null;
+          return origOpen.apply(window, arguments);
+        };
+      } catch (e) {}
+    }
+
+    document.addEventListener('click', function (e) {
+      var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (link && blockedAdRe.test(link.getAttribute('href') || '')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        link.remove();
+      }
+    }, true);
+
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var nodes = mutations[i].addedNodes;
+          for (var j = 0; j < nodes.length; j++) {
+            var n = nodes[j];
+            if (!n || n.nodeType !== 1) continue;
+            var url = (n.getAttribute && (n.getAttribute('src') || n.getAttribute('href'))) || '';
+            if (blockedAdRe.test(url)) {
+              n.remove();
+            }
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    }
   })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
